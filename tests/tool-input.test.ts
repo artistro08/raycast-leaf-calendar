@@ -25,6 +25,12 @@ describe("parseToolTime", () => {
     expect(toIsoLocal(parseToolTime("2026-10-14T15:00:00Z", "start"))).toBe("2026-10-14T11:00:00-04:00");
   });
 
+  it("refuses a day the month doesn't have instead of rolling it over", () => {
+    expect(() => parseToolTime("2026-02-30", "start")).toThrow('The start "2026-02-30" isn\'t a date or time.');
+    expect(() => parseToolTime("2026-04-31T09:00:00", "end")).toThrow("isn't a date or time");
+    expect(toIsoLocal(parseToolTime("2028-02-29", "start"))).toBe("2028-02-29T00:00:00-05:00");
+  });
+
   it("names the field when it can't read it", () => {
     expect(() => parseToolTime("next friday", "end")).toThrow('The end "next friday" isn\'t a date or time.');
   });
@@ -87,6 +93,12 @@ describe("editedSpan", () => {
 
   it("makes a timed event all-day on its own day", () => {
     expect(editedSpan(timed, { allDay: true })).toEqual({ start: "2026-10-14", end: "2026-10-15" });
+  });
+
+  it("doesn't add a day when an event ending at midnight turns all-day", () => {
+    const late = { start: "2026-12-10T21:00:00-05:00", end: "2026-12-11T00:00:00-05:00", allDay: false };
+    expect(editedSpan(late, { allDay: true })).toEqual({ start: "2026-12-10", end: "2026-12-11" });
+    expect(editedSpan(late, { allDay: true, start: "2026-12-14" })).toEqual({ start: "2026-12-14", end: "2026-12-15" });
   });
 
   it("asks for times to make an all-day event timed", () => {
