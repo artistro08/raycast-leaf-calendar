@@ -5,6 +5,7 @@ import {
   durationsUpTo,
   formatDuration,
   formatSpan,
+  formatWhen,
   groupByDay,
   nextHalfHour,
   parseLeafTime,
@@ -14,6 +15,7 @@ import {
   splitStarts,
   toDateString,
   toIsoLocal,
+  upcoming,
 } from "../src/lib/time";
 
 // Leaf Calendar refuses times without an offset, so every zone's offset must come out right
@@ -226,5 +228,40 @@ describe("dayTitle and formatSpan", () => {
 
     const overnight = { start: "2026-10-13T22:00:00-04:00", end: "2026-10-14T02:00:00-04:00", allDay: false };
     expect(formatSpan(overnight, day, "en-US").replace(/\s/g, " ")).toBe("Oct 13 10:00 PM – Oct 14 2:00 AM");
+  });
+});
+
+describe("upcoming and formatWhen", () => {
+  // Wednesday, October 14, 2026 At Noon In New York, Whatever Zone The Suite Starts In
+  const now = new Date("2026-10-14T12:00:00-04:00");
+  const when = (start: string, end: string, allDay = false) =>
+    formatWhen({ start, end, allDay }, now, "en-US").replace(/\s/g, " ");
+
+  it("drops ended events and sorts the rest by start", () => {
+    const items = [
+      { id: "later", start: "2026-10-14T15:00:00-04:00", end: "2026-10-14T16:00:00-04:00" },
+      { id: "ended", start: "2026-10-14T09:00:00-04:00", end: "2026-10-14T10:00:00-04:00" },
+      { id: "now", start: "2026-10-14T11:30:00-04:00", end: "2026-10-14T12:30:00-04:00" },
+      { id: "allday", start: "2026-10-14", end: "2026-10-15" },
+    ];
+    expect(upcoming(items, now).map((i) => i.id)).toEqual(["allday", "now", "later"]);
+  });
+
+  it("says what's on now with its end", () => {
+    expect(when("2026-10-14T11:30:00-04:00", "2026-10-14T12:30:00-04:00")).toBe("Now, until 12:30 PM");
+    expect(when("2026-10-14T11:00:00-04:00", "2026-10-15T09:00:00-04:00")).toBe("Now, until Oct 15 9:00 AM");
+  });
+
+  it("names the day for later events", () => {
+    expect(when("2026-10-14T15:00:00-04:00", "2026-10-14T16:00:00-04:00")).toBe("3:00 PM");
+    expect(when("2026-10-15T09:00:00-04:00", "2026-10-15T10:00:00-04:00")).toBe("Tomorrow, 9:00 AM");
+    expect(when("2026-10-16T09:00:00-04:00", "2026-10-16T10:00:00-04:00")).toBe("Fri, 9:00 AM");
+    expect(when("2026-10-22T09:00:00-04:00", "2026-10-22T10:00:00-04:00")).toBe("Oct 22, 9:00 AM");
+  });
+
+  it("shows all-day events with their day", () => {
+    expect(when("2026-10-14", "2026-10-15", true)).toBe("All day");
+    expect(when("2026-10-12", "2026-10-16", true)).toBe("All day");
+    expect(when("2026-10-15", "2026-10-16", true)).toBe("Tomorrow, all day");
   });
 });
